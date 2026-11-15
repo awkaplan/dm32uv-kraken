@@ -12,7 +12,7 @@
 
 import { be32, concat, crc16, equal, sleep, sum8, u8, ascii } from "./bytes.js";
 import { Link, TimeoutError, CancelledError } from "./link.js";
-import { Reader, FrameError } from "./kr.js";
+import { Reader, FrameError, frame } from "./kr.js";
 
 export class RadioError extends Error {
   constructor(code, message) {
@@ -136,10 +136,38 @@ export async function speedUp(env, reader, { maxBaud = 2000000 } = {}) {
     env.log(`${baud} baud did not work; back to ${BASE_BAUD}`);
     reader.link = await env.reopen(BASE_BAUD);
     await sleep(1600); // the reader goes back after 1.5 s
-    await reader.resync();
+    await backAtBase(env, reader, div, baud);
   }
   reader.baud = BASE_BAUD;
   return BASE_BAUD;
+}
+
+// After a failed try the reader should be back at 115200. It is not if it heard our PING at the new rate
+// (it keeps that rate once it hears a PING) but its PONG never reached us: a cable that sends at an exact
+// rate but cannot receive it (issue #12: a Windows CH340 at 500k). Then it still sits at the fast rate.
+// Say so: send BAUD(ROM divisor) at that rate without waiting for the OK (it would be lost too), reopen at
+// 115200 at once, and PING inside the reader's 1.5 s wait. The reader then stays at 115200.
+async function backAtBase(env, reader, div, baud) {
+  if (await quickPing(reader)) return;
+  env.log(`reader did not answer at ${BASE_BAUD}; telling it at ${baud}`);
+  reader.speedTries.push({ baud, div, result: "reader stayed at this rate; sent it back" });
+  reader.link = await env.reopen(baud);
+  await reader.link.write(frame(0x02, concat(u8([reader.divisor & 0xff, reader.divisor >> 8]), u8([0xdc, 0x05]))));
+  await sleep(50); // let the bytes leave the cable chip
+  reader.link = await env.reopen(BASE_BAUD);
+  if (await quickPing(reader)) return;
+  await sleep(1600);
+  await reader.resync();
+}
+
+async function quickPing(reader) {
+  try {
+    await reader.link.discard(50);
+    return await reader.ping();
+  } catch (e) {
+    if (e instanceof FrameError || e instanceof TimeoutError) return false;
+    throw e;
+  }
 }
 
 // --- the updater ---

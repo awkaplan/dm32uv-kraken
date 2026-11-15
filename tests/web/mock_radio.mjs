@@ -141,6 +141,7 @@ export class MockRadio {
   // Bytes from the radio. If the two ends disagree on the baud rate the host sees noise.
   emit(bytes) {
     if (this.state === "dead") return;
+    if (this.opts.replyLostAbove && this.hostBaud > this.opts.replyLostAbove) return; // the cable sends but cannot receive this fast
     let out = Uint8Array.from(bytes);
     if (!this.ratesMatch()) out = out.map((b, i) => (b * 7 + i) & 0x5f);
     if (this.usb.claimed) {
@@ -193,6 +194,8 @@ export class MockRadio {
   receive(chunk) {
     if (this.state === "off" || this.state === "app" || this.state === "dead") return;
     if (!this.ratesMatch()) return; // garbled at the radio's end
+    // a cable that makes only some fast rates exactly (a CH340: 500k, not 1.5M or 750k)
+    if (this.opts.sendsOnly && this.hostBaud > 115200 && !this.opts.sendsOnly.includes(Math.round(this.hostBaud))) return;
     this.inbuf.push(...chunk);
     for (;;) {
       const used = this.step();

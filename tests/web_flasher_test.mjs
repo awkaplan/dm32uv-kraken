@@ -304,6 +304,16 @@ await scenario("install: fast rates open but garble: falls back to 115200", asyn
   ok(seen.done?.id === "installed", "finished");
 });
 
+await scenario("install: CH340 case: reader hears the PING at 500k but its PONG is lost, so it stays fast", async () => {
+  const before = stockRadio();
+  const radio = new MockRadio(before, { replyLostAbove: 115200, sendsOnly: [500000] });
+  const { ui, seen } = person(radio);
+  await install(envFor(radio), ui);
+  ok(seen.bauds.includes(1500000) && seen.bauds.includes(750000) && seen.bauds.includes(500000), `all three rates were tried (${[...new Set(seen.bauds)].join(", ")})`);
+  ok(seen.saved && same(seen.saved, before), "saved backup is exact at 115200");
+  ok(seen.done?.id === "installed", "finished");
+});
+
 for (const [id, firmware] of [["l01", "DM32.01.L01.048"], ["049", "DM32.01.01.049"]]) {
   await scenario(`install: a ${firmware} radio gets the ${firmware} build`, async () => {
     const o = OTHER[id];

@@ -121,7 +121,7 @@ stream), SUMS (CRC-32 of each piece of a range, computed on the radio). Full tab
 [web/lib/kr.js](../web/lib/kr.js) and [reader/reader.c](../reader/reader.c).
 
 - **Speed.** At 24 MHz the exact rates are 1.5M, 750k and 500k baud. The page tries them in that order and
-  keeps the first that answers a PING, except on Prolific PL2303 cables, which cannot make them (section 5); the reader goes back to 115200 by itself after 1.5 s without one. The
+  keeps the first that answers a PING, except on Prolific PL2303 cables, which cannot make them (section 5); the reader goes back to 115200 by itself after 1.5 s without one. If it heard our PING but the PONG was lost (a Windows CH340 at 500k, issue #12), it stays fast: the page then sends BAUD with the ROM divisor at that rate, without waiting for the OK, reopens at 115200 and pings inside the reader's 1.5 s wait. If it heard our PING but the PONG was lost (a Windows CH340 at 500k, issue #12), it stays fast: the page then sends BAUD with the ROM divisor at that rate, without waiting for the OK, reopens at 115200 and pings inside the reader's 1.5 s wait. The
   reader times that wait by sending idle 0xFF bytes at the new rate, so it needs no CPU clock.
 - **Integrity.** Every frame has a CRC-32; a bad or missing frame is asked for again. The assembled backup is
   checked per sector against the radio's own CRCs, and its firmware area against stock's SHA-256.
