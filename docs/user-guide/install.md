@@ -197,6 +197,7 @@ Stock firmware ignores the few bytes Kraken saved in the settings memory, so not
 | The loader cannot open the port | Check the port name. Close any other program using the cable (CPS, another terminal). On Linux, see the `dialout` note above. |
 | The loader waits and nothing happens | The radio is not in its updater. Turn it off, hold `SK1` + `PTT`, turn it on, wait for the green LED, then run the loader again. |
 | The upload stops partway (cable pulled, computer asleep) | The radio will not start normally, but nothing is lost: the updater itself is never overwritten. Turn the radio off, enter the updater again with `SK1` + `PTT`, and run the loader again. |
+| The radio will not turn on, or will not enter the updater, while the cable is plugged into the computer, and works again when the cable is unplugged from the computer | The cable is holding a radio line (power or key line) at the wrong level. Try another cable or another USB port. A cable with an FTDI chip is a known-good choice. Do not start an install until the radio powers on and enters the updater normally with the cable connected. |
 | The radio shows `Incorrect HW version` | Go back to stock with your backup (above), and report it as an issue. |
 | The two backup reads differ | Normal on a poor link. Read again until two match. Try another USB port. |
 
