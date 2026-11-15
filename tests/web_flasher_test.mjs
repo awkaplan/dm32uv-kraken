@@ -417,6 +417,18 @@ await scenario("install: modified firmware (an earlier Kraken build) is refused 
   ok(radio.dataFrames <= 4 && seen.saved === null && !radio.events.includes("erase"), "no backup read, nothing written");
 });
 
+await scenario("install: an earlier Kraken build is named as Kraken and points at Update (issue #2)", async () => {
+  const f = simulateUpdate(stockRadio(), UPDATE);
+  const t = PATCH.target.sector_crc32, st = PATCH.stock.sector_crc32;
+  const i = t.findIndex((c, k) => c !== st[k]);
+  f[APP + i * SECTOR + 7] ^= 0xff;                 // a sector Kraken changes, now differing from this build
+  const radio = new MockRadio(f);
+  const { ui } = person(radio);
+  const e = await expectError(install(envFor(radio), ui), "not-stock");
+  ok(/already runs an earlier Kraken/.test(e?.message || ""), "message names the earlier Kraken and Update");
+  ok(!radio.events.includes("erase"), "nothing written");
+});
+
 await scenario("install: stock restored earlier with padding in its last block is still stock", async () => {
   const f = stockRadio();
   const pad = APP + Math.ceil((PATCH.stock.end - APP) / 1024) * 1024;

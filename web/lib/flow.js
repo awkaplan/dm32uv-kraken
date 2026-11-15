@@ -222,11 +222,20 @@ function quickClassify(sums, patch) {
   return { kind: "other", bad };
 }
 
-function refuseNotStock(env, ui, n) {
+// bad: the differing sector addresses, if known. When every one of them is a sector Kraken itself changes,
+// the radio most likely runs an earlier Kraken: say so first, since the "Install" button is the wrong one then.
+function refuseNotStock(env, ui, n, bad) {
   ui.check("stock", "Firmware is stock", false, `${n} of ${env.patch.stock.sector_crc32.length} firmware sectors differ from stock.`);
-  throw new CheckError("not-stock",
-    "This radio\u2019s firmware has been changed, so it can\u2019t be backed up as stock. " +
-    "If it runs an older Kraken, use \u201cUpdate or remove Kraken\u201d below. Nothing was changed.");
+  const t = env.patch.target.sector_crc32, st = env.patch.stock.sector_crc32;
+  const ours = new Set();
+  st.forEach((c, i) => t[i] !== c && ours.add(APP + i * SECTOR));
+  const kraken = !!bad?.length && bad.every((a) => ours.has(a));
+  add(env, "notStock", { looksLikeKraken: kraken });
+  throw new CheckError("not-stock", kraken
+    ? "This radio already runs an earlier Kraken, so \u201cInstall\u201d can\u2019t back it up as stock. " +
+      "To get this version, go back and choose \u201cUpdate or remove Kraken\u201d > \u201cUpdate Kraken\u201d, with the backup file you saved the first time. Nothing was changed."
+    : "This radio\u2019s firmware has been changed, so it can\u2019t be backed up as stock. " +
+      "If it runs an older Kraken, use \u201cUpdate or remove Kraken\u201d below. Nothing was changed.");
 }
 
 // Read all of program flash and check every sector against the radio's own CRC
@@ -396,7 +405,7 @@ export async function install(env, ui) {
       ui.done({ id: "already", title: "Kraken is already installed", steps: ["This radio already has this version.", "Turn it off and on again to use it."] });
       return;
     }
-    if (quick.kind === "other") refuseNotStock(env, ui, quick.bad.length);
+    if (quick.kind === "other") refuseNotStock(env, ui, quick.bad.length, quick.bad);
     ui.phase("backup");
     const img = await backup(reader, sums, ui, env);
     if ((await classify(img, env.patch)) !== "stock") refuseNotStock(env, ui, 1);

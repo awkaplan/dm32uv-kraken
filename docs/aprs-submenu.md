@@ -298,6 +298,7 @@ after RX Monitor in `menu_hosts.json` and in `aprs_analog_items[]`. No new hook 
 - **Packets.** Position `!DDMM.mmN/DDDMM.mmW[` + text; no fix `>` + text + ` no GPS fix`. With no text, the old default
   `DM-32UV Kraken` in both. 43 characters is the APRS limit for a position comment; the status is then 55 characters, under
   the 62 a status may hold.
+- **Fix lookup (issue #2).** A beacon built with no fix is a status packet, which a Yaesu or aprs.fi does not show as a position. Stock's NMEA parser clears the valid bit on any void or bad sentence and rewrites its buffer once a second, so one look can land in a gap while the receiver holds a fix. `krk_aprs_tx.c gps_fix` looks again every 100 ms for up to 2 s before the key-up (and only when there is no fix). Static analysis and QEMU only; not yet checked on a radio.
 - **Characters.** What the keypad types: A-Z, a-z, 0-9, space, `. - / , : + ( )`. None is `|` or `~` (APRS forbids them in a
   comment) and none has five 1 bits in a row, so the comment adds no HDLC stuffing: a 43-character position frame is 1361 tone
   bits with the 72-flag preamble, under the sender's 1500-bit cap (`tests/test_aprs_text.py`).

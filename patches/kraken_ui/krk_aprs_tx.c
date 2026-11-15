@@ -332,10 +332,27 @@ static int fmram_send(int (*fill)(void *ctx, volatile u8 *h), void *ctx, const s
     return stalled || aborted || timeout ? -1 : 0;
 }
 
-/* Builds the beacon frame for the current fix and path. Returns the tone-bit count, or < 0 with *why. */
-static int build_frame(const char **why, const char **kind)
+/* Reads the GPS fix, looking again for up to GPS_WAIT_MS before giving up. Stock's NMEA parser clears the valid bit on any
+ * void or bad sentence and rewrites the buffer once a second, so a single look can land on a gap while the receiver holds a
+ * fix (issue #2: "sometimes it sends the beacon without a fix, but the GPS did lock"). Costs up to GPS_WAIT_MS, and only
+ * when there is no fix; it never changes when the beacon is due. krk_aprs_tx_send calls it BEFORE claim(), so the
+ * busy-channel and TX gates are still checked right before the key-up, not up to GPS_WAIT_MS earlier. */
+#define GPS_WAIT_MS 2000
+static int gps_fix(struct krk_gps_fix *fix)
 {
-    struct krk_gps_fix fix;
+    int ms;
+
+    for (ms = 0; !krk_gps_get(fix); ms += 100) {
+        if (ms >= GPS_WAIT_MS)
+            return 0;
+        os_time_dly_ms(100);
+    }
+    return 1;
+}
+
+/* Builds the beacon frame for the current fix and path. Returns the tone-bit count, or < 0 with *why. */
+static int build_frame(const char **why, const char **kind, const struct krk_gps_fix *fix)
+{
     char info[64], src[16];
     const char *path[2];
     int npath = 0, len, nbits;
@@ -344,8 +361,8 @@ static int build_frame(const char **why, const char **kind)
     if (!krk_call_get(src))       { *why = "Set callsign first"; return -1; }
     if (path_1[p]) path[npath++] = path_1[p];
     if (path_2[p]) path[npath++] = path_2[p];
-    if (krk_gps_get(&fix)) {
-        if (build_info(info, &fix) < 0) { *why = "Bad GPS text"; return -1; }
+    if (fix) {
+        if (build_info(info, fix) < 0) { *why = "Bad GPS text"; return -1; }
         *kind = "position";
     } else {
         /* No fix (indoors): an APRS status packet instead, so the link can still be tested. */
@@ -403,12 +420,14 @@ static int claim(const char **why)
 
 int krk_aprs_tx_send(const char **why, const char **kind)
 {
-    int nbits, r = -1;
+    struct krk_gps_fix fix;
+    int nbits, r = -1, have_fix;
 
     *kind = "";
+    have_fix = gps_fix(&fix);       /* before the gates: the wait must not sit between the busy check and the key-up */
     if (claim(why))
         return -1;
-    if ((nbits = build_frame(why, kind)) >= 0) {
+    if ((nbits = build_frame(why, kind, have_fix ? &fix : 0)) >= 0) {
         FR.dev_t = 0;
         FR.amp_m = FR.amp_s = 0;
         gen_start(B.tones, nbits, FR.amp_m ? FR.amp_m : AMP_DEFAULT, FR.amp_s ? FR.amp_s : AMP_DEFAULT, 120);
