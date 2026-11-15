@@ -13,8 +13,12 @@ export const VERSION_AT = 0xadaa0; // where DM32.00.01.048 keeps its version str
 // Each stock firmware build keeps its version string at its own place (the patch file's builds say where: 0xab858 for
 // DM32.01.L01.048, 0xada20 for DM32.01.01.049); at another build's place there is code or other data.
 export const L01 = "DM32.01.L01.048";
-export const VERSION_SPOTS = [VERSION_AT, 0xab858, 0xada20];
-const VERSION_RE = /^DM32\.[0-9A-Z]{2}\.[0-9A-Z]{2,4}\.[0-9]{3}$/;
+// Builds Kraken does not support, whose version strings sit elsewhere (issue 10): "DM32.NRF.01.049" (the NRF 049 file of
+// the M7OCM archive) at 0xaea44 and "DM32.NRF.02.049" (its Fanti 049 file) at 0xaea84. Only used to name them in a
+// refusal; the build check still compares the whole string at a supported build's own place.
+export const UNSUPPORTED_SPOTS = [0xaea44, 0xaea84];
+export const VERSION_SPOTS = [VERSION_AT, 0xab858, 0xada20, ...UNSUPPORTED_SPOTS];
+const VERSION_RE = /^DM32\.[0-9A-Z]{2,4}\.[0-9A-Z]{2,4}\.[0-9]{3}$/;
 export const BOOT_MAGIC = ascii("thd\x0c");
 export const PATCH_FORMAT = "kraken-web-patch-2";
 
@@ -125,7 +129,7 @@ export function quickChecks(head, build, bundle) {
     id: "version",
     label: build ? `Firmware is ${build.firmware}` : `Firmware is ${listOf(bundle.firmwares)}`,
     ok: !!build && isFirmware(head, build),
-    detail: v ? `The radio reports ${v}.` : "The radio reports no version string.",
+    detail: v ? `The radio reports ${v}.` : "No DM32 version string at the places Kraken checks.",
   });
   return out;
 }

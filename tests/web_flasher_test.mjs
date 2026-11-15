@@ -317,8 +317,21 @@ await scenario("install: a firmware Kraken does not support stops before the bac
   const e = await expectError(install(envFor(radio), ui), "version");
   ok(seen.checks.version?.ok === false && seen.checks.version.detail === "The radio reports DM32.01.01.047.", `version check names what the radio reports (${seen.checks.version?.detail})`);
   ok(/This radio has firmware DM32\.01\.01\.047\./.test(e?.message) && SUPPORTED.test(e?.message) && /Nothing was changed/.test(e?.message), `the refusal names it and the supported builds (${e?.message})`);
-  ok(radio.dataFrames <= 3, `only the boot and version sectors were read (${radio.dataFrames})`);
+  ok(radio.dataFrames <= 4, `only the boot and version sectors were read (${radio.dataFrames})`);
   ok(seen.saved === null && !radio.events.includes("erase"), "no backup prompt, nothing written");
+});
+
+// Issue 10: an NRF 049 radio (its string is DM32.NRF.01.049 at 0xaea44, not at a supported build's place)
+await scenario("install: the NRF 049 string at its own place is named, nothing written", async () => {
+  const before = stockRadio();
+  before.fill(0xff, VERSION_AT, VERSION_AT + 24);
+  before.set(Buffer.from("DM32.NRF.01.049\0", "latin1"), 0xaea44);
+  const radio = new MockRadio(before);
+  const { ui, seen } = person(radio);
+  const e = await expectError(install(envFor(radio), ui), "version");
+  ok(seen.checks.version?.detail === "The radio reports DM32.NRF.01.049.", `version check names it (${seen.checks.version?.detail})`);
+  ok(/^This radio has firmware DM32\.NRF\.01\.049\. Kraken works on DM32\.00\.01\.048/.test(e?.message) && SUPPORTED.test(e?.message), `refusal names it and lists the supported builds (${e?.message})`);
+  ok(seen.saved === null && !radio.events.includes("erase") && same(radio.flash, before), "no backup, radio unchanged");
 });
 
 await scenario("install: another build whose string is in a version sector is named", async () => {
@@ -337,7 +350,7 @@ await scenario("install: no version string anywhere it looks", async () => {
   const radio = new MockRadio(before);
   const { ui, seen } = person(radio);
   const e = await expectError(install(envFor(radio), ui), "version");
-  ok(seen.checks.version?.detail === "The radio reports no version string.", "check says no version string");
+  ok(seen.checks.version?.detail === "No DM32 version string at the places Kraken checks.", "check says no version string where it looks");
   ok(/firmware of an unknown version/.test(e?.message), `refusal says unknown (${e?.message})`);
 });
 
@@ -356,7 +369,7 @@ await scenario("install: a radio already on this Kraken build (known from CRCs, 
   const { ui, seen } = person(radio);
   await install(envFor(radio), ui);
   ok(seen.done?.id === "already", "says it is already installed");
-  ok(radio.dataFrames <= 3 && !radio.events.includes("erase"), "nothing read beyond the checks, nothing written");
+  ok(radio.dataFrames <= 4 && !radio.events.includes("erase"), "nothing read beyond the checks, nothing written");
 });
 
 await scenario("install: modified firmware (an earlier Kraken build) is refused from CRCs", async () => {
@@ -366,7 +379,7 @@ await scenario("install: modified firmware (an earlier Kraken build) is refused 
   const { ui, seen } = person(radio);
   await expectError(install(envFor(radio), ui), "not-stock");
   ok(seen.checks.stock?.ok === false, "stock check failed");
-  ok(radio.dataFrames <= 3 && seen.saved === null && !radio.events.includes("erase"), "no backup read, nothing written");
+  ok(radio.dataFrames <= 4 && seen.saved === null && !radio.events.includes("erase"), "no backup read, nothing written");
 });
 
 await scenario("install: stock restored earlier with padding in its last block is still stock", async () => {

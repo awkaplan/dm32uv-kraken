@@ -200,6 +200,7 @@ Stock firmware ignores the few bytes Kraken saved in the settings memory, so not
 | The radio will not turn on, or will not enter the updater, while the cable is plugged into the computer, and works again when the cable is unplugged from the computer | The cable is holding a radio line (power or key line) at the wrong level. Try another cable or another USB port. A cable with an FTDI chip is a known-good choice. Do not start an install until the radio powers on and enters the updater normally with the cable connected. |
 | The radio shows `Incorrect HW version` | Go back to stock with your backup (above), and report it as an issue. |
 | The two backup reads differ | Normal on a poor link. Read again until two match. Try another USB port. |
+| The web installer says the radio has firmware Kraken does not support, such as `DM32.NRF.01.049` | Nothing was changed. Kraken is not built for that firmware yet, so do not install it. Keep the radio as it is, and open an issue with the diagnostics file and the version shown in **Device Info**. |
 
 Things you do not need to worry about:
 

@@ -15,6 +15,12 @@ The list is [`firmware/firmwares.json`](../firmware/firmwares.json). No firmware
 files are fetched from a commit-pinned M7OCM URL and checked against a pinned SHA-256 (`tools/fetch_stock.py`, run by
 `tools/build.sh`).
 
+Firmware with any other version string is not supported. The web installer stops before it reads a backup or writes
+anything. Two such builds are known, both from the M7OCM archive's `DM-32UV-Firmware-(most-common)` branch (not fetched
+by `tools/fetch_stock.py`, and no address map exists for them): `DM32_NRF_049_20251017.bin` reports `DM32.NRF.01.049`
+and `DM32_Fanti_049_20251106.bin` reports `DM32.NRF.02.049`. Each keeps its string at `0x030AEA44` or `0x030AEA84`
+(`web/lib/image.js`, `UNSUPPORTED_SPOTS`), where the page reads it only to name it in the refusal.
+
 ## 1. How the builds relate
 
 All three come from one source tree. Functions appear in the same order. Most are unchanged and only moved.

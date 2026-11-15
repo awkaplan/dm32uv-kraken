@@ -50,10 +50,13 @@ backup is already saved). The diagnostics record the answer. Putting stock back 
 The page refuses, and writes nothing, when the radio reports a firmware no entry is for (it names what it found and
 the builds it supports), when a backup is of another build than the radio, when the firmware area is not that build's
 stock (it points to the backup option), when it already runs this build, or when a chosen backup is not a 1 MiB stock
-image of a supported build. To name an unsupported build in the refusal the page looks through the version sectors
-for any `DM32.xx.xx.nnn` string; the diagnostics record the string and where it was found
+image of a supported build. To name an unsupported build in the refusal the page looks at the version spots of the
+unsupported builds it knows (`0x030AEA44`, `0x030AEA84`: the NRF and Fanti 049 strings) and through the version
+sectors for any `DM32.xx.xx.nnn` string; the diagnostics record the string and where it was found
 ([issue 2](https://github.com/awkaplan/dm32uv-kraken/issues/2): L01 radios were refused before this; they are
-supported now).
+supported now). A radio that reports `DM32.NRF.01.049` is refused and named
+([issue 10](https://github.com/awkaplan/dm32uv-kraken/issues/10)); before this the page said "no version string",
+because it did not look at that place.
 
 ## 2. Pieces
 
