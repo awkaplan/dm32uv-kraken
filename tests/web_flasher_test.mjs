@@ -574,5 +574,40 @@ await scenario("restore stock from an L01 backup on an L01 radio", async () => {
   ok(seen.done?.id === "stock-back", "finished");
 });
 
+// The cable's port will not open (Chrome: "Failed to open serial port.", e.g. no permission on Linux, or another
+// program holds it). The page says what to try for that computer, and nothing has been sent to the radio.
+function refusingPort(radio) {
+  radio.port.open = async () => {
+    const e = new Error("Failed to open serial port.");
+    e.name = "NetworkError";
+    throw e;
+  };
+}
+
+await scenario("install: the cable's port will not open on Linux: the page names the likely causes, and writes nothing", async () => {
+  const before = stockRadio();
+  const radio = new MockRadio(before);
+  refusingPort(radio);
+  const { ui, seen } = person(radio);
+  const diag = new Recorder();
+  const e = await expectError(install(envFor(radio, { diag, os: "linux" }), ui), "port-open");
+  ok(e?.title === "Can’t open the cable", `screen title (${e?.title})`);
+  ok(e?.steps.some((s) => /dialout/.test(s)) && e?.steps.some((s) => /ModemManager/.test(s)), "Linux steps name dialout and ModemManager");
+  ok(e?.steps.some((s) => /Turn the radio off/.test(s)), "the radio-off step is still there");
+  ok(/Failed to open serial port\./.test(e?.cause?.message ?? ""), "the browser's own error is kept on the error");
+  ok(diag.facts.cable?.openError === "NetworkError: Failed to open serial port." && diag.facts.cable?.os === "linux", "diagnostics keep the browser's error and the system");
+  ok(!seen.asks.length && radio.readReplies === 0 && !radio.events.includes("erase") && same(radio.flash, before), "no prompts; radio not read or written");
+});
+
+await scenario("install: the cable's port will not open on Windows: no Linux advice, but close CPS", async () => {
+  const radio = new MockRadio(stockRadio());
+  refusingPort(radio);
+  const { ui } = person(radio);
+  const e = await expectError(install(envFor(radio, { os: "windows" }), ui), "port-open");
+  ok(e?.steps.every((s) => !/dialout|ModemManager|brltty/.test(s)), "no Linux steps");
+  ok(e?.steps.some((s) => /CPS/.test(s)), "says to close CPS");
+  ok(radio.readReplies === 0 && !radio.events.includes("erase"), "radio not read or written");
+});
+
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASS");
 process.exit(failures ? 1 : 0);

@@ -212,6 +212,25 @@ printed.
 
 ## When the web installer fails
 
+### It says "Can't open the cable"
+
+The browser could not open the cable's serial port. Chrome says only "Failed to open serial port.", for
+every cause. Try these in order, and turn the radio off before each new try:
+
+1. **Close other programs** that might use the cable: CPS, a terminal program, a Wine window.
+2. **Windows or macOS:** unplug the cable and plug it in again.
+3. **Linux:** the user must be in the `dialout` group, which lets it open serial ports. Run
+   `sudo usermod -aG dialout $USER`, then **log out and log back in** (a reboot also works). Check it with
+   `groups`: the list must include `dialout`.
+4. **Linux, still failing:** two programs often hold a USB serial cable. **ModemManager** (a modem manager
+   that Ubuntu usually installs) and **brltty** (for braille displays). Close them, or remove them with
+   `sudo apt remove modemmanager brltty` (remove only what you do not need), then plug the cable in again.
+5. **Snap Chromium only:** if the browser came from a snap package and not from Google, run
+   `sudo snap connect chromium:raw-usb`, then restart the browser. Google Chrome and Microsoft Edge do not need this.
+
+The web installer's error screen lists these steps for your computer. The diagnostics file records the
+browser's own error text.
+
 The web installer can save a **diagnostics file**: a zip with what the page did, your browser and
 computer, the cable, and what it learned about the radio. We need it to fix installer problems, because
 they depend on the browser, the computer and the cable.

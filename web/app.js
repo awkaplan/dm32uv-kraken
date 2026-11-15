@@ -4,7 +4,7 @@
 import { sha256, equal } from "./lib/bytes.js";
 import { loadPatch, CheckError } from "./lib/image.js";
 import { CancelledError } from "./lib/link.js";
-import { install, installFromBackup, restoreStock } from "./lib/flow.js";
+import { install, installFromBackup, restoreStock, PortError } from "./lib/flow.js";
 import { Recorder } from "./lib/diag.js";
 import { saveDiagnostics, watch } from "./diagnostics.js";
 
@@ -14,6 +14,9 @@ const diag = new Recorder();
 const pageInfo = { release: "unknown", pinned: false };
 const env = { patch: null, reader: null, link: null, log, diag };
 env.platform = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || "") ? "mac" : "other";
+// The computer's system, for the advice when the cable will not open (lib/flow.js PortError)
+const systemName = navigator.userAgentData?.platform || navigator.platform || "";
+env.os = /linux/i.test(systemName) && !/android/i.test(navigator.userAgent) ? "linux" : /mac/i.test(systemName) ? "mac" : /win/i.test(systemName) ? "windows" : "other";
 // A WebUSB device this page may use: one already allowed, else (prompt) the browser's picker, which needs
 // a click just before. Only the Mac's Prolific cables need it (lib/pl2303.js).
 env.usbDevice = async (filter, prompt) => {
@@ -286,7 +289,7 @@ async function run(flow, { skip = [], name }) {
     await flow(env, ui);
     diag.flowEnd("finished");
   } catch (e) {
-    diag.flowEnd(e.name === "NotFoundError" ? "no port picked" : e instanceof CancelledError ? "cancelled" : e instanceof CheckError ? "refused" : "failed", e);
+    diag.flowEnd(e.name === "NotFoundError" ? "no port picked" : e instanceof CancelledError ? "cancelled" : e instanceof CheckError ? "refused" : e instanceof PortError ? "cable not opened" : "failed", e);
     fail(e);
   } finally {
     running = false;
@@ -304,12 +307,13 @@ function fail(e) {
   if (e.stack && !(e instanceof CancelledError) && !e.code) log(e.stack);
   const cancelled = e instanceof CancelledError;
   const refused = e instanceof CheckError;
+  const port = e instanceof PortError;
   screen({
-    id: cancelled ? "cancelled" : refused ? "refused" : "failed",
+    id: cancelled ? "cancelled" : refused ? "refused" : port ? "port-failed" : "failed",
     icon: cancelled ? "power" : "alert",
     tone: cancelled ? "" : "bad",
-    title: cancelled ? "Cancelled" : refused ? "Can’t continue" : "Something went wrong",
-    steps: cancelled ? ["Turn the radio off before starting again."] : [e.message, "Turn the radio off before trying again."],
+    title: cancelled ? "Cancelled" : refused ? "Can’t continue" : port ? e.title : "Something went wrong",
+    steps: cancelled ? ["Turn the radio off before starting again."] : port ? e.steps : [e.message, "Turn the radio off before trying again."],
   });
   if (!cancelled) $("note").textContent = "Need help? Save the diagnostics and attach the file to a bug report.";
   button("primary", "Start over", home);

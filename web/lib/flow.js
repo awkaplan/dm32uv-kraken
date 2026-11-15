@@ -42,6 +42,34 @@ const merge = (env, key, value) => env.diag && env.diag.note(key, { ...(env.diag
 const add = (env, key, value) => env.diag?.add(key, value);
 const crcHex = (list) => list.map((c) => c.toString(16).padStart(8, "0"));
 
+// The cable's port would not open (Web Serial's open() failed, before anything was sent). Chrome reports every
+// such failure with the same text, "Failed to open serial port.", whatever the cause: on Linux usually no
+// permission for the port (not in the dialout group) or another program holding it. So the page names the
+// likely causes for this computer. The browser's own error is kept for the diagnostics (env.diag, "cable").
+export class PortError extends Error {
+  constructor(cause, os) {
+    super(`The cable's port would not open: ${cause.message}`);
+    this.name = "PortError";
+    this.code = "port-open";
+    this.cause = cause;
+    this.title = "Can’t open the cable";
+    this.steps = portSteps(os);
+  }
+}
+
+function portSteps(os) {
+  const off = "Turn the radio off before trying again.";
+  if (os === "linux") {
+    return [
+      "Close other programs that use the cable, such as a terminal program or CPS under Wine.",
+      "Give your user access to serial ports: run sudo usermod -aG dialout $USER, then log out and log back in.",
+      "If it still fails, close ModemManager and brltty (a braille display program), or remove them, then plug the cable in again.",
+      off,
+    ];
+  }
+  return ["Close other programs that use the cable, such as CPS (the programming software).", "Unplug the cable and plug it in again.", off];
+}
+
 // The port and the current link on it. The link is reopened to change the baud rate.
 class Session {
   constructor(env, port) {
@@ -105,7 +133,12 @@ async function openSession(env, ui) {
   const s = new Session(env, port);
   s.appleProlific = env.platform === "mac" && info.usbVendorId === PROLIFIC_VENDOR;
   note(env, "cable", { usbVendorId: info.usbVendorId, usbProductId: info.usbProductId, path: s.appleProlific ? "Web Serial (Apple's Prolific driver)" : "Web Serial" });
-  await s.open();
+  try {
+    await s.open();
+  } catch (e) {
+    merge(env, "cable", { openError: `${e.name}: ${e.message}`, os: env.os || "unknown" });
+    throw new PortError(e, env.os);
+  }
   return s;
 }
 
