@@ -128,9 +128,11 @@ export class Link {
   async waitFor(pattern, ms) {
     const deadline = Date.now() + ms;
     let pos = 0;
+    this.heard = 0; // bytes that went by, for telling "silence" from "noise" when the wait fails
     for (;;) {
       while (this.length > 0) {
         const b = this.take(1)[0];
+        this.heard++;
         pos = b === pattern[pos] ? pos + 1 : b === pattern[0] ? 1 : 0;
         if (pos === pattern.length) return;
       }

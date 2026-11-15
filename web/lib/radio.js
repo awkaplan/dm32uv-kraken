@@ -52,7 +52,14 @@ export async function startReader(link, reader, { waitMs = 60000 } = {}) {
     await link.waitFor(NOTIFY, waitMs);
   } catch (e) {
     if (e instanceof TimeoutError) {
-      throw new RadioError("no-boot", "The radio didn\u2019t answer. Check the cable is pushed fully into the radio, then try again.");
+      // Silence and noise point at different causes, so say which one the page saw. Noise is bytes that
+      // are not the radio's start-up message: a line that floats or is held low, or a cable that is not
+      // really connected to the radio's serial pins.
+      const heard = link.heard || 0;
+      const msg = heard === 0
+        ? "The radio didn\u2019t answer: nothing at all came back through the cable. Check the cable is pushed fully into the radio, then try again. If it still fails, try another USB port or another cable."
+        : `The radio didn\u2019t answer: the cable only delivered noise (${heard} bytes), not the radio\u2019s start-up message. Check the cable is pushed fully into the radio, then try again. If it still fails, try another cable.`;
+      throw new RadioError("no-boot", msg);
     }
     throw e;
   }

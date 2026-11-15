@@ -270,6 +270,31 @@ await scenario("Mac, Prolific, Apple's driver and no USB access: stops with the 
   ok(!radio.events.includes("erase"), "nothing written");
 });
 
+await scenario("install: the cable delivers nothing at power-on: says so, writes nothing", async () => {
+  const radio = new MockRadio(stockRadio());
+  radio.powerOn = () => radio.powerOff(); // the radio never sends its start-up message
+  const { ui } = person(radio);
+  const env = envFor(radio);
+  env.bootWaitMs = 400;
+  const e = await expectError(install(env, ui), "no-boot");
+  ok(/nothing at all/.test(e?.message || ""), "the message says nothing came back");
+  ok(!radio.events.includes("erase"), "nothing written");
+});
+
+await scenario("install: the cable delivers only noise at power-on: says so", async () => {
+  const radio = new MockRadio(stockRadio());
+  radio.powerOn = () => {
+    radio.powerOff();
+    radio.emit([0, 0, 0, 0, 0x20, 0, 0, 0x10, 0, 0, 0, 0]); // a line held low with glitches
+  };
+  const { ui } = person(radio);
+  const env = envFor(radio);
+  env.bootWaitMs = 400;
+  const e = await expectError(install(env, ui), "no-boot");
+  ok(/only delivered noise \(12 bytes\)/.test(e?.message || ""), "the message says it heard noise, and how much");
+  ok(!radio.events.includes("erase"), "nothing written");
+});
+
 await scenario("install: fast rates open but garble: falls back to 115200", async () => {
   const before = stockRadio();
   const radio = new MockRadio(before, { garbleAbove: 115200 });
